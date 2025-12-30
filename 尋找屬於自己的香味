@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>氣味靈魂鑑定測驗</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root { --main-color: #d4a373; --bg-color: #fdfaf7; }
+        body { font-family: 'PingFang TC', 'Microsoft JhengHei', sans-serif; background-color: var(--bg-color); color: #444; margin: 0; display: flex; justify-content: center; align-items: center; min-height: 100vh; }
+        #app { background: white; width: 90%; max-width: 450px; padding: 30px; border-radius: 25px; box-shadow: 0 15px 35px rgba(0,0,0,0.05); text-align: center; }
+        .progress { font-size: 0.9rem; color: #888; margin-bottom: 10px; }
+        h2 { font-size: 1.4rem; line-height: 1.5; margin-bottom: 25px; min-height: 3em; }
+        .options { display: flex; flex-direction: column; gap: 12px; }
+        button { padding: 15px; border: 1px solid #eee; border-radius: 12px; background: white; cursor: pointer; transition: all 0.2s; font-size: 1rem; text-align: left; }
+        button:hover { background-color: #fdf2f2; border-color: var(--main-color); transform: translateY(-2px); }
+        #result { display: none; }
+        .chart-container { position: relative; margin: auto; height: 300px; width: 300px; }
+        .restart-btn { margin-top: 20px; background: var(--main-color); color: white; border: none; text-align: center; width: 100%; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<div id="app">
+    <div id="quiz">
+        <div class="progress" id="progress">第 1 / 15 題</div>
+        <h2 id="q-text">載入中...</h2>
+        <div class="options" id="opt-container"></div>
+    </div>
+
+    <div id="result">
+        <p style="margin:0; color:#888;">鑑定完成！您的氣味靈魂是</p>
+        <h1 id="top-type" style="color: var(--main-color); margin-top: 5px;"></h1>
+        <div class="chart-container">
+            <canvas id="scoreChart"></canvas>
+        </div>
+        <p id="desc" style="font-size: 0.95rem; line-height: 1.6; color: #666;"></p>
+        <button class="restart-btn" onclick="location.reload()">重新測驗</button>
+    </div>
+</div>
+
+<script>
+    const questions = [
+        { q: "週末早晨醒來，你最希望窗外傳來什麼樣的氣息？", a: "庭院裡百花齊放的芬芳", b: "廚房傳來現切水果的酸甜", c: "森林裡濕潤泥土與樹木氣味", d: "剛下完雨空氣中乾淨冷冽感", e: "隔壁烘焙坊出爐的焦糖點心" },
+        { q: "進入一間咖啡廳，你的目光會先被什麼吸引？", a: "桌上擺放精緻的花藝裝飾", b: "櫃檯滿滿的五彩水果塔", c: "充滿歷史感的原木桌椅", d: "採光通透簡潔的落地窗", e: "濃郁的香草拿鐵與肉桂捲香" },
+        { q: "如果要選一種顏色代表當下的心情？", a: "浪漫的淡粉色或紫色", b: "充滿活力的橘色或亮黃", c: "沈穩的深綠色或咖啡色", d: "乾淨的透明色或淺藍色", e: "溫暖的奶茶色或米白色" },
+        { q: "當你感到壓力大時，哪種場景最能讓你放鬆？", a: "漫步在春天的玫瑰花園", b: "在夏日果園採摘新鮮水果", c: "躲在充滿木頭香氣的書房", d: "獨自在海邊聽浪聲吹海風", e: "窩在沙發吃濃郁香草冰淇淋" },
+        { q: "你理想中的居家風格是什麼樣子的？", a: "法式浪漫與軟綿花卉裝飾", b: "色彩鮮明充滿生命力", c: "禪意簡約與原木質感", d: "北歐極簡留白多且通透", e: "溫馨美式與烘焙暖意" },
+        { q: "朋友生日，你傾向送什麼樣的禮物？", a: "一束富有層次的鮮花", b: "一盒當季鮮甜高級果物", c: "一個手工木質擴香座", d: "包裝極簡氣息乾淨沐浴乳", e: "高級巧克力或特製奶油蛋糕" },
+        { q: "在一段關係中，你最吸引人的特質是？", a: "溫柔優雅懂得體貼情緒", b: "開朗幽默帶來歡樂活力", c: "穩定可靠讓人感到安心", d: "個性灑脫給人清爽感", e: "療癒溫暖讓人感到幸福" },
+        { q: "如果要選擇一個地方旅行？", a: "荷蘭的鬱金香花季", b: "熱帶果實異國情調海島", c: "隱居深山裡的古老木屋", d: "壯闊冰島冰川或湛藍海洋", e: "歐洲市集與巧克力名店小鎮" },
+        { q: "穿搭時，你最在意的細節是什麼？", a: "精緻蕾絲或花紋裝飾", b: "整體色彩是否明亮奪目", c: "布料質感純粹天然穩重", d: "剪裁簡潔俐落不拖泥帶水", e: "觸感柔軟親膚如針織衫" },
+        { q: "專注工作時，你喜歡什麼背景音樂？", a: "輕柔優美的弦樂獨奏", b: "節奏明快律動感的電子樂", c: "低沈穩定的爵士樂", d: "純淨流水聲大自然白噪音", e: "帶有甜蜜氛圍的法式香頌" },
+        { q: "你希望給人的第一印象是？", a: "很有質感且富有內涵", b: "好相處且充滿熱情", c: "成熟、值得信賴", d: "乾淨、有獨立個性", e: "親切、讓人想靠近" },
+        { q: "哪一種物品會讓你不自覺想要觸摸？", a: "絲滑柔順的絲綢花朵", b: "飽滿結實的水果表皮", c: "帶有紋路的木頭表面", d: "冰涼光滑的圓潤石頭", e: "蓬鬆柔軟的棉花糖" },
+        { q: "選擇一種飲料來代表你的個性？", a: "玫瑰花茶", b: "鮮榨水果冷飲", c: "熟成烏龍茶", d: "氣泡礦泉水", e: "焦糖瑪奇朵" },
+        { q: "如果你化身為一種天氣？", a: "暖風徐徐的春季午後", b: "陽光燦爛的夏日早晨", c: "靜謐涼爽的秋夜", d: "晨曦帶霧的清透冬晨", e: "照進室內的溫暖冬陽" },
+        { q: "你認為理想生活具備什麼特質？", a: "精緻與美感", b: "歡樂與冒險", c: "平靜與智慧", d: "簡單與自由", e: "愛與安全感" }
+    ];
+
+    let current = 0;
+    let scores = { a:0, b:0, c:0, d:0, e:0 };
+
+    function render() {
+        const q = questions[current];
+        document.getElementById('progress').innerText = `第 ${current + 1} / 15 題`;
+        document.getElementById('q-text').innerText = q.q;
+        const container = document.getElementById('opt-container');
+        container.innerHTML = '';
+        ['a','b','c','d','e'].forEach(k => {
+            const btn = document.createElement('button');
+            btn.innerText = q[k];
+            btn.onclick = () => {
+                scores[k]++;
+                current++;
+                if(current < questions.length) render(); else finish();
+            };
+            container.appendChild(btn);
+        });
+    }
+
+    function finish() {
+        document.getElementById('quiz').style.display = 'none';
+        document.getElementById('result').style.display = 'block';
+        const top = Object.keys(scores).reduce((x, y) => scores[x] > scores[y] ? x : y);
+        const map = { a:'花香調', b:'果香調', c:'木質調', d:'水生調', e:'甜香調' };
+        const descs = {
+            a: "您優雅、細膩且充滿儀式感，像一朵安靜綻放的花，溫柔卻有力量。",
+            b: "您是天生的活力來源！熱情直率，總能為身邊的人帶來陽光與驚喜。",
+            c: "您內斂而理性，擁有如森林般深邃的智慧，是他人眼中最可靠的支柱。",
+            d: "您嚮往簡單純粹，像雨後的空氣般清透，不隨波逐流，擁有獨立靈魂。",
+            e: "您感性且療癒，散發著溫暖的甜味，能包容一切不快樂，讓人感到無比安全。"
+        };
+        document.getElementById('top-type').innerText = map[top];
+        document.getElementById('desc').innerText = descs[top];
+
+        new Chart(document.getElementById('scoreChart'), {
+            type: 'pie',
+            data: {
+                labels: ['花香', '果香', '木質', '水生', '甜香'],
+                datasets: [{
+                    data: [scores.a, scores.b, scores.c, scores.d, scores.e],
+                    backgroundColor: ['#FFC0CB', '#FFA500', '#8B4513', '#ADD8E6', '#F5F5DC']
+                }]
+            },
+            options: { responsive: true, maintainAspectRatio: false }
+        });
+    }
+    render();
+</script>
+</body>
+</html>
